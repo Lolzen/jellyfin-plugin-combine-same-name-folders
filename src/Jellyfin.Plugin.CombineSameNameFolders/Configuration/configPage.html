@@ -6,10 +6,16 @@
 </head>
 <body>
 <div id="CsnfConfigPage" data-role="page" class="page type-interior pluginConfigurationPage"
-     data-require="emby-input,emby-button,emby-select,emby-checkbox,emby-textarea">
+     data-require="emby-input,emby-button,emby-select,emby-checkbox">
     <style>
         #CsnfConfigPage .csnf-group { border: 1px solid rgba(128,128,128,.35); border-radius: 6px; padding: 1em 1.2em; margin-bottom: 1.2em; }
-        #CsnfConfigPage .csnf-group-head { display: flex; gap: 1em; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+        #CsnfConfigPage .csnf-group-head { display: flex; gap: 1em; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 1em; }
+        #CsnfConfigPage .csnf-label { display: block; margin: 1em 0 .4em; opacity: .85; }
+        #CsnfConfigPage .csnf-path-row { display: flex; gap: .5em; align-items: center; margin-bottom: .5em; }
+        #CsnfConfigPage .csnf-path-row input { flex: 1; min-width: 0; }
+        #CsnfConfigPage .csnf-path-row .raised, #CsnfConfigPage .csnf-small { margin: 0; white-space: nowrap; }
+        #CsnfConfigPage .csnf-empty { opacity: .6; font-style: italic; margin: .3em 0 .6em; }
+        #CsnfConfigPage .csnf-textarea { width: 100%; box-sizing: border-box; background: rgba(0,0,0,.25); color: inherit; border: 1px solid rgba(128,128,128,.5); border-radius: 4px; padding: .5em; font: inherit; }
         #CsnfConfigPage .csnf-result { border-left: 4px solid #52b54b; padding: .5em 1em; margin: .8em 0; background: rgba(128,128,128,.08); }
         #CsnfConfigPage .csnf-result.csnf-error { border-left-color: #cc3333; }
         #CsnfConfigPage .csnf-result pre { white-space: pre-wrap; word-break: break-all; max-height: 22em; overflow: auto; font-size: .85em; }
@@ -35,12 +41,12 @@
                     <h3 class="sectionTitle">Gruppen</h3>
                     <div class="csnf-import">
                         <div class="selectContainer">
-                            <select is="emby-select" id="CsnfLibrarySelect" label="Gruppe aus bestehender Bibliothek anlegen"></select>
+                            <select is="emby-select" id="CsnfLibrarySelect" label="Gruppe aus bestehender Bibliothek anlegen (optional)"></select>
                         </div>
                         <button is="emby-button" type="button" class="raised" id="CsnfImportLibrary"><span>Übernehmen</span></button>
                     </div>
                     <div id="CsnfGroups"></div>
-                    <button is="emby-button" type="button" class="raised" id="CsnfAddGroup"><span>Leere Gruppe hinzufügen</span></button>
+                    <button is="emby-button" type="button" class="raised" id="CsnfAddGroup"><span>Neue Gruppe hinzufügen</span></button>
                 </div>
 
                 <div class="verticalSection">
@@ -68,7 +74,8 @@
                         <label><input is="emby-checkbox" type="checkbox" id="CsnfTriggerLibraryScan"><span>Nach Änderungen Bibliotheks-Scan starten</span></label>
                     </div>
                     <div class="inputContainer">
-                        <textarea is="emby-textarea" id="CsnfIgnorePatterns" rows="5" label="Ignorierte Namen (einer pro Zeile, Platzhalter * und ? erlaubt)"></textarea>
+                        <label class="csnf-label" for="CsnfIgnorePatterns">Ignorierte Namen (einer pro Zeile, Platzhalter * und ? erlaubt)</label>
+                        <textarea id="CsnfIgnorePatterns" class="csnf-textarea" rows="6"></textarea>
                         <div class="fieldDescription">z.&nbsp;B. QNAP-Systemordner wie <code>.@__thumb</code> oder <code>@Recycle</code>.</div>
                     </div>
                 </div>
@@ -78,7 +85,7 @@
                     <button is="emby-button" type="button" class="raised" id="CsnfPreview"><span>Vorschau (ändert nichts)</span></button>
                     <button is="emby-button" type="button" class="raised" id="CsnfSync"><span>Jetzt zusammenführen</span></button>
                 </div>
-                <p class="fieldDescription">Vorschau und Zusammenführen verwenden die <b>gespeicherte</b> Konfiguration.</p>
+                <p class="fieldDescription">Vorschau und Zusammenführen speichern die Einstellungen vorher automatisch.</p>
 
                 <div id="CsnfResults"></div>
             </form>
@@ -115,6 +122,53 @@
                 if (window.Dashboard && Dashboard.alert) { Dashboard.alert(text); } else { window.alert(text); }
             }
 
+            // Opens Jellyfin's own folder picker (the same one used for library folders).
+            function pickFolder(currentPath, writeable, onPicked) {
+                if (!(window.Dashboard && Dashboard.DirectoryBrowser)) {
+                    alertMsg('Die Ordnerauswahl ist in dieser Jellyfin-Version nicht verfügbar – bitte den Pfad eintippen.');
+                    return false;
+                }
+
+                var picker = new Dashboard.DirectoryBrowser();
+                picker.show({
+                    path: currentPath || '',
+                    includeFiles: false,
+                    validateWriteable: !!writeable,
+                    header: writeable ? 'Zielordner wählen' : 'Quellordner wählen',
+                    callback: function (path) {
+                        if (path) { onPicked(path); }
+                        picker.close();
+                    }
+                });
+                return true;
+            }
+
+            function updateEmptyHint(group) {
+                var hasRows = group.querySelectorAll('.csnf-source').length > 0;
+                group.querySelector('.csnf-empty').style.display = hasRows ? 'none' : '';
+            }
+
+            function addSourceRow(group, value) {
+                var list = group.querySelector('.csnf-sources');
+                var row = document.createElement('div');
+                row.className = 'csnf-path-row';
+                row.innerHTML =
+                    '<input type="text" class="emby-input csnf-source" placeholder="/share/..." value="' + esc(value || '') + '">' +
+                    '<button is="emby-button" type="button" class="raised csnf-small csnf-browse"><span>Durchsuchen</span></button>' +
+                    '<button is="emby-button" type="button" class="raised csnf-small csnf-del" title="Entfernen"><span>✕</span></button>';
+                var input = row.querySelector('.csnf-source');
+                row.querySelector('.csnf-browse').addEventListener('click', function () {
+                    pickFolder(input.value, false, function (path) { input.value = path; });
+                });
+                row.querySelector('.csnf-del').addEventListener('click', function () {
+                    row.remove();
+                    updateEmptyHint(group);
+                });
+                list.appendChild(row);
+                updateEmptyHint(group);
+                return input;
+            }
+
             function addGroup(group) {
                 group = group || {};
                 var container = page.querySelector('#CsnfGroups');
@@ -123,13 +177,37 @@
                 div.className = 'csnf-group';
                 div.innerHTML =
                     '<div class="csnf-group-head">' +
-                    '  <label><input is="emby-checkbox" type="checkbox" class="csnf-enabled"' + (group.Enabled === false ? '' : ' checked') + '><span>Aktiv</span></label>' +
-                    '  <button is="emby-button" type="button" class="raised csnf-remove"><span>Gruppe entfernen</span></button>' +
+                    '  <label><input is="emby-checkbox" type="checkbox" class="csnf-enabled"><span>Aktiv</span></label>' +
+                    '  <button is="emby-button" type="button" class="raised csnf-small csnf-remove"><span>Gruppe entfernen</span></button>' +
                     '</div>' +
-                    '<div class="inputContainer"><input is="emby-input" type="text" class="csnf-name" label="Name" value="' + esc(group.Name || ('Gruppe ' + index)) + '"></div>' +
-                    '<div class="inputContainer"><textarea is="emby-textarea" class="csnf-sources" rows="4" label="Quellordner (einer pro Zeile, Reihenfolge = Priorität bei Konflikten)">' + esc((group.SourcePaths || []).join('\n')) + '</textarea></div>' +
-                    '<div class="inputContainer"><input is="emby-input" type="text" class="csnf-target" label="Zielordner (hier entsteht der zusammengeführte Baum)" value="' + esc(group.TargetPath || '') + '">' +
-                    '<div class="fieldDescription">Muss für Jellyfin beschreibbar sein und darf nicht innerhalb einer Quelle liegen, z.&nbsp;B. <code>/share/Multimedia/merged</code>.</div></div>';
+                    '<label class="csnf-label">Name</label>' +
+                    '<input type="text" class="emby-input csnf-name" value="' + esc(group.Name || ('Gruppe ' + index)) + '">' +
+                    '<label class="csnf-label">Quellordner (Reihenfolge = Priorität bei gleichen Dateien)</label>' +
+                    '<div class="csnf-sources"></div>' +
+                    '<div class="csnf-empty">Noch kein Quellordner gewählt.</div>' +
+                    '<button is="emby-button" type="button" class="raised csnf-small csnf-add-source"><span>+ Quellordner hinzufügen</span></button>' +
+                    '<label class="csnf-label">Zielordner (hier entsteht der zusammengeführte Baum)</label>' +
+                    '<div class="csnf-path-row">' +
+                    '  <input type="text" class="emby-input csnf-target" placeholder="/share/CACHEDEV1_DATA/merged" value="' + esc(group.TargetPath || '') + '">' +
+                    '  <button is="emby-button" type="button" class="raised csnf-small csnf-browse-target"><span>Durchsuchen</span></button>' +
+                    '</div>' +
+                    '<div class="fieldDescription">Muss für Jellyfin beschreibbar sein und darf nicht innerhalb einer Quelle liegen. ' +
+                    'Einen neuen Ordner kannst du auch einfach eintippen – er wird automatisch angelegt.</div>';
+
+                // Set via property: the checked attribute is not always applied to dynamically created emby-checkboxes.
+                div.querySelector('.csnf-enabled').checked = group.Enabled !== false;
+
+                (group.SourcePaths || []).forEach(function (path) { addSourceRow(div, path); });
+                updateEmptyHint(div);
+
+                div.querySelector('.csnf-add-source').addEventListener('click', function () {
+                    var opened = pickFolder('', false, function (path) { addSourceRow(div, path); });
+                    if (!opened) { addSourceRow(div, '').focus(); }
+                });
+                div.querySelector('.csnf-browse-target').addEventListener('click', function () {
+                    var target = div.querySelector('.csnf-target');
+                    pickFolder(target.value, true, function (path) { target.value = path; });
+                });
                 div.querySelector('.csnf-remove').addEventListener('click', function () { div.remove(); });
                 container.appendChild(div);
             }
@@ -139,7 +217,7 @@
                     return {
                         Name: div.querySelector('.csnf-name').value.trim(),
                         Enabled: div.querySelector('.csnf-enabled').checked,
-                        SourcePaths: div.querySelector('.csnf-sources').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean),
+                        SourcePaths: Array.prototype.map.call(div.querySelectorAll('.csnf-source'), function (i) { return i.value.trim(); }).filter(Boolean),
                         TargetPath: div.querySelector('.csnf-target').value.trim()
                     };
                 });
@@ -150,7 +228,7 @@
                     .then(function (list) {
                         libraries = list || [];
                         var select = page.querySelector('#CsnfLibrarySelect');
-                        select.innerHTML = libraries.map(function (lib, i) {
+                        select.innerHTML = '<option value="">– Bibliothek wählen –</option>' + libraries.map(function (lib, i) {
                             var locations = pick(lib, 'Locations') || [];
                             return '<option value="' + i + '">' + esc(pick(lib, 'Name')) + ' (' + locations.length + ' Ordner)</option>';
                         }).join('');
@@ -199,7 +277,7 @@
             function renderResults(results, title) {
                 var html = '<h3 class="sectionTitle">' + esc(title) + '</h3>';
                 if (!results || !results.length) {
-                    html += '<p>Keine aktive Gruppe konfiguriert.</p>';
+                    html += '<p>Keine aktive Gruppe konfiguriert. Ist bei der Gruppe „Aktiv“ angehakt?</p>';
                 }
                 (results || []).forEach(function (r) {
                     var error = pick(r, 'Error');
@@ -258,12 +336,7 @@
                 if (!lib) { return; }
                 var name = pick(lib, 'Name');
                 var locations = pick(lib, 'Locations') || [];
-                var parent = locations.length ? locations[0].replace(/\/+$/, '').split('/').slice(0, -1).join('/') : '';
-                addGroup({
-                    Name: name,
-                    SourcePaths: locations,
-                    TargetPath: (parent || '/merged') + '/merged-' + String(name).replace(/[^A-Za-z0-9._-]+/g, '_')
-                });
+                addGroup({ Name: name, SourcePaths: locations, TargetPath: '' });
             });
 
             page.querySelector('#CsnfPreview').addEventListener('click', function () { run('Preview', 'Vorschau'); });
