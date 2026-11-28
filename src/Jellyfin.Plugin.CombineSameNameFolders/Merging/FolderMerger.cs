@@ -198,26 +198,80 @@ public sealed class FolderMerger
 
     private static void ValidateLayout(List<string> sources, string target)
     {
-        foreach (var source in sources)
+        // Compare both the configured paths and the real paths (symlinks resolved). On a NAS,
+        // "/share/Multimedia" is often a symlink to "/share/CACHEDEV1_DATA/Multimedia".
+        var realTarget = ResolveRealPath(target);
+        var realSources = sources.Select(ResolveRealPath).ToList();
+
+        for (var i = 0; i < sources.Count; i++)
         {
-            if (IsSameOrInside(target, source))
+            var source = sources[i];
+            var realSource = realSources[i];
+
+            if (IsSameOrInside(target, source) || IsSameOrInside(realTarget, realSource))
             {
                 throw new MergeValidationException($"Der Zielpfad '{target}' darf nicht in der Quelle '{source}' liegen.");
             }
 
-            if (IsSameOrInside(source, target))
+            if (IsSameOrInside(source, target) || IsSameOrInside(realSource, realTarget))
             {
                 throw new MergeValidationException($"Die Quelle '{source}' darf nicht im Zielpfad '{target}' liegen.");
             }
 
-            foreach (var other in sources)
+            for (var j = 0; j < sources.Count; j++)
             {
-                if (!ReferenceEquals(source, other) && IsSameOrInside(source, other))
+                if (i != j && (IsSameOrInside(source, sources[j]) || IsSameOrInside(realSource, realSources[j])))
                 {
-                    throw new MergeValidationException($"Die Quellen '{source}' und '{other}' sind ineinander verschachtelt.");
+                    throw new MergeValidationException($"Die Quellen '{source}' und '{sources[j]}' überschneiden sich (gleicher oder verschachtelter Ordner).");
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Resolves all symlinks in an absolute path (like realpath). Parts that do not exist yet are kept as they are.
+    /// </summary>
+    internal static string ResolveRealPath(string path)
+    {
+        var root = Path.GetPathRoot(path) ?? string.Empty;
+        var parts = path[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
+        var current = root;
+        for (var i = 0; i < parts.Length; i++)
+        {
+            current = Path.Combine(current, parts[i]);
+            try
+            {
+                var info = new FileInfo(current);
+                if (info.LinkTarget is null)
+                {
+                    if (!info.Exists && !Directory.Exists(current))
+                    {
+                        // Does not exist (yet): append the rest unchanged.
+                        return Path.Combine([current, .. parts[(i + 1)..]]);
+                    }
+
+                    continue;
+                }
+
+                var final = info.ResolveLinkTarget(returnFinalTarget: true);
+                if (final is null)
+                {
+                    continue;
+                }
+
+                // The link target may itself contain symlinked parent folders.
+                current = final.FullName == current ? current : ResolveRealPath(Path.GetFullPath(final.FullName));
+            }
+            catch (IOException)
+            {
+                // e.g. symlink loop – keep the path as configured.
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+
+        return current.Length > root.Length ? Path.TrimEndingDirectorySeparator(current) : current;
     }
 
     private static bool IsSymlink(FileSystemInfo info) => info.LinkTarget is not null;

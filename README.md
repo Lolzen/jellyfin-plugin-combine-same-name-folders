@@ -65,7 +65,13 @@ Voraussetzung: Jellyfin **12.4** oder neuer.
 
 > **Hinweis zum Umstellen:** Weil sich die Dateipfade ändern, erkennt Jellyfin die Einträge beim ersten Scan neu. Bei Filmen und Serien mit Metadaten (TMDb/TVDb-IDs) bleibt der Gesehen-Status normalerweise erhalten. Bei Heimvideos ohne Metadaten kann er verloren gehen.
 
-### Docker / QNAP
+### QNAP (native Installation per QPKG)
+
+- Trage die Pfade genau so ein, wie sie in den Jellyfin-Bibliothekseinstellungen stehen. Am einfachsten geht das mit „Gruppe aus bestehender Bibliothek anlegen“.
+- Freigaben wie `/share/Multimedia` sind auf QNAP oft Symlinks auf `/share/CACHEDEV1_DATA/Multimedia`. Das Plugin löst diese Links bei der Prüfung auf und erkennt so auch, wenn der Zielordner über einen Umweg doch in einer Quelle liegt.
+- Als Zielordner eignet sich ein eigener Ordner **neben** den Quellen, z. B. `/share/CACHEDEV1_DATA/merged` oder eine neue Freigabe „Merged“. Er braucht kaum Platz, weil er nur Links enthält.
+
+### Docker
 
 Das Plugin legt Symlinks mit **absoluten Pfaden so an, wie Jellyfin sie sieht**. Läuft Jellyfin in einem Container, müssen alle Quellen und der Zielordner im Container eingebunden sein, und die Pfade müssen genau so eingetragen werden, wie sie **im Container** heißen. Wer außerhalb von Jellyfin (z. B. per SMB) in den Zielordner schaut, sieht deshalb unter Umständen „kaputte“ Links. Für Jellyfin spielt das keine Rolle.
 

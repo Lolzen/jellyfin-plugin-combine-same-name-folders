@@ -227,6 +227,45 @@ public sealed class FolderMergerTests : IDisposable
     }
 
     [Fact]
+    public void TargetInsideSource_ViaSymlinkedShareName_IsRejected()
+    {
+        CreateUserExample();
+
+        // Like QNAP: /share/Multimedia -> /share/CACHEDEV1_DATA/Multimedia
+        var shareAlias = Path.Combine(_root, "share-alias");
+        Directory.CreateSymbolicLink(shareAlias, Path.Combine(_root, "HDD1"));
+
+        var result = _merger.Merge("g", new[] { Path.Combine(shareAlias, "data"), Hdd2 }, Path.Combine(Hdd1, "merged"), new MergeOptions());
+
+        Assert.False(result.Success);
+        Assert.Contains("nicht in der Quelle", result.Error);
+        Assert.False(Directory.Exists(Path.Combine(Hdd1, "merged")));
+    }
+
+    [Fact]
+    public void SameSourceUnderTwoNames_IsRejected()
+    {
+        CreateUserExample();
+        var alias = Path.Combine(_root, "alias-data");
+        Directory.CreateSymbolicLink(alias, Hdd1);
+
+        var result = _merger.Merge("g", new[] { Hdd1, alias }, Target, new MergeOptions());
+
+        Assert.False(result.Success);
+        Assert.Contains("überschneiden sich", result.Error);
+    }
+
+    [Fact]
+    public void ResolveRealPath_ResolvesSymlinkedParents_AndKeepsMissingTail()
+    {
+        Directory.CreateDirectory(Hdd1);
+        var alias = Path.Combine(_root, "alias");
+        Directory.CreateSymbolicLink(alias, Path.Combine(_root, "HDD1"));
+
+        Assert.Equal(Path.Combine(Hdd1, "not", "yet"), FolderMerger.ResolveRealPath(Path.Combine(alias, "data", "not", "yet")));
+    }
+
+    [Fact]
     public void IgnoredNames_AreSkipped()
     {
         CreateUserExample();
