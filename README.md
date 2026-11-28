@@ -82,6 +82,7 @@ Bei sehr großen Bibliotheken kann das Linux-Limit für Dateiüberwachungen (`fs
 | Option | Standard | Bedeutung |
 |---|---|---|
 | Ordner, die nur in einer Quelle existieren, als Ganzes verlinken | an | weniger Symlinks, schneller. Aus: jeder Ordner wird nachgebaut, nur Dateien werden verlinkt |
+| `.ignore`-Dateien beachten | an | Ein Ordner mit **leerer** `.ignore` wird nicht übernommen (wie in Jellyfin). Liegt der gleiche Ordner auf einer anderen Platte, bleibt dessen Inhalt sichtbar. Eine `.ignore` mit Mustern wird mit verlinkt und von Jellyfin ausgewertet |
 | Groß-/Kleinschreibung ignorieren | aus | „Anime“ und „anime“ gelten als gleich (Schreibweise der ersten Quelle wird verwendet) |
 | Gruppe überspringen, wenn eine Quelle fehlt/leer ist | an | Schutz bei nicht eingehängten Platten |
 | Quellordner überwachen | an | Änderungen werden automatisch übernommen |

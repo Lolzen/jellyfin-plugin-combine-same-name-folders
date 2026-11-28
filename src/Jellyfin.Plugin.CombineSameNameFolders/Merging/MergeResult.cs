@@ -67,6 +67,9 @@ public sealed class MergeResult
     /// <summary>Gets the reported changes (capped).</summary>
     public List<string> Changes { get; } = [];
 
+    /// <summary>Gets the source folders skipped because of a <c>.ignore</c> file (capped).</summary>
+    public List<string> Skipped { get; } = [];
+
     /// <summary>Gets a value indicating whether anything was (or would be) changed.</summary>
     public bool HasChanges => LinksCreated + LinksUpdated + LinksRemoved + DirectoriesCreated + DirectoriesRemoved > 0;
 
@@ -79,6 +82,8 @@ public sealed class MergeResult
     internal void AddWarning(string message) => AddCapped(Warnings, message);
 
     internal void AddChange(string message) => AddCapped(Changes, message);
+
+    internal void AddSkipped(string path) => AddCapped(Skipped, path);
 
     private void AddCapped(List<string> list, string message)
     {

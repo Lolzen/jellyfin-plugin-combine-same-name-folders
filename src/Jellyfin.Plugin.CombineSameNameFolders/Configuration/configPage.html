@@ -57,6 +57,10 @@
                         <div class="fieldDescription checkboxFieldDescription">Schneller und weniger Symlinks. Ausgeschaltet wird jeder Ordner nachgebaut und nur Dateien werden verlinkt.</div>
                     </div>
                     <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" id="CsnfRespectDotIgnore"><span><code>.ignore</code>-Dateien beachten</span></label>
+                        <div class="fieldDescription checkboxFieldDescription">Ein Ordner mit einer leeren <code>.ignore</code>-Datei wird nicht übernommen – wie in einer normalen Jellyfin-Bibliothek. Liegt der gleiche Ordner auch auf einer anderen Platte, bleibt dessen Inhalt sichtbar. Eine <code>.ignore</code> mit Mustern wird mit verlinkt und von Jellyfin selbst ausgewertet.</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
                         <label><input is="emby-checkbox" type="checkbox" id="CsnfCaseInsensitiveNames"><span>Groß-/Kleinschreibung ignorieren („Anime“ = „anime“)</span></label>
                     </div>
                     <div class="checkboxContainer checkboxContainer-withDescription">
@@ -243,6 +247,7 @@
                     (config.MergeGroups || []).forEach(addGroup);
                     page.querySelector('#CsnfLinkUniqueDirectories').checked = config.LinkUniqueDirectories;
                     page.querySelector('#CsnfCaseInsensitiveNames').checked = config.CaseInsensitiveNames;
+                    page.querySelector('#CsnfRespectDotIgnore').checked = config.RespectDotIgnore !== false;
                     page.querySelector('#CsnfAbortIfSourceMissing').checked = config.AbortIfSourceMissing;
                     page.querySelector('#CsnfWatchSourceFolders').checked = config.WatchSourceFolders;
                     page.querySelector('#CsnfWatchDebounceSeconds').value = config.WatchDebounceSeconds;
@@ -260,6 +265,7 @@
                     config.MergeGroups = readGroups();
                     config.LinkUniqueDirectories = page.querySelector('#CsnfLinkUniqueDirectories').checked;
                     config.CaseInsensitiveNames = page.querySelector('#CsnfCaseInsensitiveNames').checked;
+                    config.RespectDotIgnore = page.querySelector('#CsnfRespectDotIgnore').checked;
                     config.AbortIfSourceMissing = page.querySelector('#CsnfAbortIfSourceMissing').checked;
                     config.WatchSourceFolders = page.querySelector('#CsnfWatchSourceFolders').checked;
                     config.WatchDebounceSeconds = parseInt(page.querySelector('#CsnfWatchDebounceSeconds').value, 10) || 60;
@@ -284,6 +290,7 @@
                     var conflicts = pick(r, 'Conflicts') || [];
                     var warnings = pick(r, 'Warnings') || [];
                     var changes = pick(r, 'Changes') || [];
+                    var skipped = pick(r, 'Skipped') || [];
                     html += '<div class="csnf-result' + (error ? ' csnf-error' : '') + '">';
                     html += '<b>' + esc(pick(r, 'GroupName')) + '</b> → <code>' + esc(pick(r, 'TargetPath')) + '</code><br>';
                     if (error) {
@@ -296,6 +303,7 @@
                         if (!pick(r, 'HasChanges')) { html += '<br>Keine Änderungen nötig.'; }
                     }
                     if (warnings.length) { html += '<details><summary>Warnungen (' + warnings.length + ')</summary><pre>' + esc(warnings.join('\n')) + '</pre></details>'; }
+                    if (skipped.length) { html += '<details><summary>Per .ignore ausgeblendet (' + skipped.length + ')</summary><pre>' + esc(skipped.join('\n')) + '</pre></details>'; }
                     if (conflicts.length) { html += '<details><summary>Konflikte (' + pick(r, 'ConflictCount') + ')</summary><pre>' + esc(conflicts.join('\n')) + '</pre></details>'; }
                     if (changes.length) { html += '<details' + (pick(r, 'DryRun') ? ' open' : '') + '><summary>Änderungen (max. 200 angezeigt)</summary><pre>' + esc(changes.join('\n')) + '</pre></details>'; }
                     html += '</div>';

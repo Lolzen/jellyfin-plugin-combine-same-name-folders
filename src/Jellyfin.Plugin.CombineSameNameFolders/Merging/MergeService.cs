@@ -54,6 +54,7 @@ public sealed class MergeService : IDisposable
                 LinkUniqueDirectories = config.LinkUniqueDirectories,
                 CaseInsensitiveNames = config.CaseInsensitiveNames,
                 AbortIfSourceMissing = config.AbortIfSourceMissing,
+                RespectDotIgnore = config.RespectDotIgnore,
                 IgnorePatterns = config.IgnorePatterns
             };
 

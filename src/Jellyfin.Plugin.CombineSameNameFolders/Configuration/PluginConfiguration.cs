@@ -44,6 +44,12 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool LinkUniqueDirectories { get; set; } = true;
 
     /// <summary>
+    /// Gets or sets a value indicating whether folders with an empty <c>.ignore</c> file are left out,
+    /// like Jellyfin does in a library.
+    /// </summary>
+    public bool RespectDotIgnore { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets a value indicating whether names are compared case-insensitively ("Anime" == "anime").
     /// </summary>
     public bool CaseInsensitiveNames { get; set; }

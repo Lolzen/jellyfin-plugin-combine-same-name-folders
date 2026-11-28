@@ -266,6 +266,72 @@ public sealed class FolderMergerTests : IDisposable
     }
 
     [Fact]
+    public void EmptyDotIgnore_HidesFolder_AndRemovesExistingLink()
+    {
+        CreateUserExample();
+        Merge();
+        Assert.True(IsLink(Path.Combine(Target, "YT")));
+
+        File.WriteAllText(Path.Combine(Hdd3, "YT", ".ignore"), string.Empty);
+        var result = Merge();
+
+        Assert.True(result.Success, result.Error);
+        Assert.False(Exists(Path.Combine(Target, "YT")));
+        Assert.Contains(Path.Combine(Hdd3, "YT"), result.Skipped);
+    }
+
+    [Fact]
+    public void EmptyDotIgnore_OnOneDisk_KeepsSameFolderFromOtherDisks()
+    {
+        Touch(Hdd1, "twitch", "a.mp4");
+        Touch(Hdd2, "twitch", "b.mp4");
+        File.WriteAllText(Path.Combine(Hdd1, "twitch", ".ignore"), "\n");
+
+        Merge(Hdd1, Hdd2);
+
+        // Only HDD2 contributes, so the folder is linked to HDD2 and the .ignore is not carried over.
+        var twitch = Path.Combine(Target, "twitch");
+        Assert.Equal(Path.Combine(Hdd2, "twitch"), LinkTarget(twitch));
+        Assert.Equal(new[] { "b.mp4" }, Names(twitch));
+    }
+
+    [Fact]
+    public void DotIgnoreWithRules_IsLinkedForJellyfinToEvaluate()
+    {
+        Touch(Hdd1, "Anime", "a.mkv");
+        Touch(Hdd2, "Anime", "b.mkv");
+        File.WriteAllText(Path.Combine(Hdd1, "Anime", ".ignore"), "*.nfo\n");
+
+        Merge(Hdd1, Hdd2);
+
+        Assert.Equal(new[] { ".ignore", "a.mkv", "b.mkv" }, Names(Path.Combine(Target, "Anime")));
+    }
+
+    [Fact]
+    public void DotIgnoreInSourceRoot_SkipsWholeSource()
+    {
+        CreateUserExample();
+        File.WriteAllText(Path.Combine(Hdd3, ".ignore"), string.Empty);
+
+        var result = Merge();
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal(new[] { "Anime", "Hundevideos" }, TopLevel());
+        Assert.Equal(new[] { "Naruto", "One Piece" }, Names(Path.Combine(Target, "Anime")));
+    }
+
+    [Fact]
+    public void DotIgnore_CanBeDisabled()
+    {
+        CreateUserExample();
+        File.WriteAllText(Path.Combine(Hdd3, "YT", ".ignore"), string.Empty);
+
+        Merge(new MergeOptions { RespectDotIgnore = false });
+
+        Assert.True(IsLink(Path.Combine(Target, "YT")));
+    }
+
+    [Fact]
     public void IgnoredNames_AreSkipped()
     {
         CreateUserExample();
