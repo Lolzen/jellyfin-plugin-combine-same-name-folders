@@ -21,6 +21,12 @@ public sealed class MergeOptions
     public bool AbortIfSourceMissing { get; init; } = true;
 
     /// <summary>
+    /// Gets a value indicating whether folders containing an empty <c>.ignore</c> file are skipped
+    /// (same meaning as in a Jellyfin library).
+    /// </summary>
+    public bool RespectDotIgnore { get; init; } = true;
+
+    /// <summary>
     /// Gets the names (glob patterns) to skip.
     /// </summary>
     public IReadOnlyList<string> IgnorePatterns { get; init; } = [];

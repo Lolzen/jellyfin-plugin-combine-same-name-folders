@@ -71,6 +71,15 @@ public sealed class FolderMerger
             var sources = PrepareSources(sourcePaths, options, result);
             ValidateLayout(sources, target);
 
+            if (options.RespectDotIgnore)
+            {
+                foreach (var ignored in sources.Where(HasBlockingDotIgnore).ToList())
+                {
+                    result.AddSkipped(ignored);
+                    sources.Remove(ignored);
+                }
+            }
+
             var context = new Context(options, result, target, cancellationToken);
             var state = DirectoryState.Exists;
             if (!Directory.Exists(target))
@@ -276,6 +285,25 @@ public sealed class FolderMerger
 
     private static bool IsSymlink(FileSystemInfo info) => info.LinkTarget is not null;
 
+    /// <summary>
+    /// Returns true when the directory contains a <c>.ignore</c> file without rules. Jellyfin hides such a
+    /// folder completely. An <c>.ignore</c> file with rules is merged like any other file, so Jellyfin applies
+    /// its patterns itself.
+    /// </summary>
+    internal static bool HasBlockingDotIgnore(string directory)
+    {
+        var path = Path.Combine(directory, ".ignore");
+        try
+        {
+            return File.Exists(path) && string.IsNullOrWhiteSpace(File.ReadAllText(path));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Exists but unreadable: treat it like Jellyfin would treat an empty file.
+            return true;
+        }
+    }
+
     private static IEnumerable<FileSystemInfo> Enumerate(string directory)
         => new DirectoryInfo(directory).EnumerateFileSystemInfos("*", _enumerationOptions);
 
@@ -319,6 +347,12 @@ public sealed class FolderMerger
                 else
                 {
                     isDirectory = entry is DirectoryInfo;
+                }
+
+                if (isDirectory && ctx.Options.RespectDotIgnore && HasBlockingDotIgnore(entry.FullName))
+                {
+                    ctx.Result.AddSkipped(entry.FullName);
+                    continue;
                 }
 
                 if (!desired.TryGetValue(entry.Name, out var item))
