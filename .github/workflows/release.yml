@@ -1,0 +1,85 @@
+name: Release
+
+# Run manually: Actions -> Release -> Run workflow (on the default branch).
+# Builds the plugin, creates a GitHub release with the zip and adds the version to manifest.json,
+# which is the plugin repository URL used inside Jellyfin.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version (z. B. 1.0.0)"
+        required: true
+      changelog:
+        description: "Changelog"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+env:
+  TARGET_ABI: "12.4.0.0"
+  PROJECT: src/Jellyfin.Plugin.CombineSameNameFolders
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Validate version
+        id: ver
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if ! [[ "$INPUT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Version must look like 1.2.3" >&2
+            exit 1
+          fi
+          echo "version=$INPUT_VERSION" >> "$GITHUB_OUTPUT"
+          echo "full=$INPUT_VERSION.0" >> "$GITHUB_OUTPUT"
+
+      - name: Test
+        run: dotnet test -c Release
+
+      - name: Build
+        run: dotnet publish "$PROJECT" -c Release -o publish -p:Version=${{ steps.ver.outputs.version }}
+
+      - name: Package
+        id: pkg
+        run: |
+          ZIP="combine-same-name-folders_${{ steps.ver.outputs.full }}.zip"
+          (cd publish && zip -j "../$ZIP" Jellyfin.Plugin.CombineSameNameFolders.dll)
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+          echo "md5=$(md5sum "$ZIP" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANGELOG: ${{ inputs.changelog }}
+        run: |
+          gh release create "v${{ steps.ver.outputs.version }}" "${{ steps.pkg.outputs.zip }}" \
+            --target "$GITHUB_SHA" \
+            --title "v${{ steps.ver.outputs.version }}" \
+            --notes "${CHANGELOG:-Release v${{ steps.ver.outputs.version }}}"
+
+      - name: Update manifest.json
+        env:
+          CHANGELOG: ${{ inputs.changelog }}
+        run: |
+          python3 scripts/update_manifest.py \
+            --version "${{ steps.ver.outputs.full }}" \
+            --target-abi "$TARGET_ABI" \
+            --url "https://github.com/${{ github.repository }}/releases/download/v${{ steps.ver.outputs.version }}/${{ steps.pkg.outputs.zip }}" \
+            --checksum "${{ steps.pkg.outputs.md5 }}" \
+            --changelog "$CHANGELOG"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          git commit -m "Release v${{ steps.ver.outputs.version }}"
+          git push origin "HEAD:${{ github.ref_name }}"

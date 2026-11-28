@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <title>Combine Same-Name Folders</title>
+</head>
+<body>
+<div id="CsnfConfigPage" data-role="page" class="page type-interior pluginConfigurationPage"
+     data-require="emby-input,emby-button,emby-select,emby-checkbox,emby-textarea">
+    <style>
+        #CsnfConfigPage .csnf-group { border: 1px solid rgba(128,128,128,.35); border-radius: 6px; padding: 1em 1.2em; margin-bottom: 1.2em; }
+        #CsnfConfigPage .csnf-group-head { display: flex; gap: 1em; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+        #CsnfConfigPage .csnf-result { border-left: 4px solid #52b54b; padding: .5em 1em; margin: .8em 0; background: rgba(128,128,128,.08); }
+        #CsnfConfigPage .csnf-result.csnf-error { border-left-color: #cc3333; }
+        #CsnfConfigPage .csnf-result pre { white-space: pre-wrap; word-break: break-all; max-height: 22em; overflow: auto; font-size: .85em; }
+        #CsnfConfigPage .csnf-actions { display: flex; flex-wrap: wrap; gap: .6em; margin-top: 1em; }
+        #CsnfConfigPage .csnf-actions .raised { margin: 0; }
+        #CsnfConfigPage .csnf-import { display: flex; gap: .6em; align-items: flex-end; flex-wrap: wrap; margin-bottom: 1em; }
+        #CsnfConfigPage .csnf-import .selectContainer { flex: 1; min-width: 14em; margin-bottom: 0; }
+    </style>
+    <div data-role="content">
+        <div class="content-primary">
+            <form id="CsnfConfigForm">
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">Gleichnamige Ordner zusammenführen</h2>
+                    <p>
+                        Jede Gruppe führt mehrere Quellordner (z.&nbsp;B. <code>/HDD1/data</code>, <code>/HDD2/data</code>, <code>/HDD3/data</code>)
+                        in einem <b>Zielordner</b> zusammen. Gleichnamige Ordner werden – auf allen Ebenen – zu einem Ordner vereint.
+                        Der Zielordner besteht nur aus echten Ordnern und Symlinks; an den Quellen wird nichts verändert.
+                    </p>
+                    <p><b>Wichtig:</b> Trage danach in der Jellyfin-Bibliothek den <b>Zielordner</b> statt der einzelnen Quellordner ein.</p>
+                </div>
+
+                <div class="verticalSection">
+                    <h3 class="sectionTitle">Gruppen</h3>
+                    <div class="csnf-import">
+                        <div class="selectContainer">
+                            <select is="emby-select" id="CsnfLibrarySelect" label="Gruppe aus bestehender Bibliothek anlegen"></select>
+                        </div>
+                        <button is="emby-button" type="button" class="raised" id="CsnfImportLibrary"><span>Übernehmen</span></button>
+                    </div>
+                    <div id="CsnfGroups"></div>
+                    <button is="emby-button" type="button" class="raised" id="CsnfAddGroup"><span>Leere Gruppe hinzufügen</span></button>
+                </div>
+
+                <div class="verticalSection">
+                    <h3 class="sectionTitle">Einstellungen</h3>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" id="CsnfLinkUniqueDirectories"><span>Ordner, die nur in einer Quelle existieren, als Ganzes verlinken</span></label>
+                        <div class="fieldDescription checkboxFieldDescription">Schneller und weniger Symlinks. Ausgeschaltet wird jeder Ordner nachgebaut und nur Dateien werden verlinkt.</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" id="CsnfCaseInsensitiveNames"><span>Groß-/Kleinschreibung ignorieren („Anime“ = „anime“)</span></label>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" id="CsnfAbortIfSourceMissing"><span>Gruppe überspringen, wenn eine Quelle fehlt oder leer ist</span></label>
+                        <div class="fieldDescription checkboxFieldDescription">Schützt davor, dass bei einer nicht eingehängten Platte alle Links (und damit Bibliothekseinträge) verschwinden. Empfohlen.</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" id="CsnfWatchSourceFolders"><span>Quellordner auf Änderungen überwachen</span></label>
+                        <div class="fieldDescription checkboxFieldDescription">Neue/gelöschte Dateien werden automatisch übernommen. Zusätzlich läuft die geplante Aufgabe (Standard: alle 6 Stunden und beim Start).</div>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="number" id="CsnfWatchDebounceSeconds" min="5" max="3600" label="Wartezeit nach einer Änderung (Sekunden)">
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" id="CsnfTriggerLibraryScan"><span>Nach Änderungen Bibliotheks-Scan starten</span></label>
+                    </div>
+                    <div class="inputContainer">
+                        <textarea is="emby-textarea" id="CsnfIgnorePatterns" rows="5" label="Ignorierte Namen (einer pro Zeile, Platzhalter * und ? erlaubt)"></textarea>
+                        <div class="fieldDescription">z.&nbsp;B. QNAP-Systemordner wie <code>.@__thumb</code> oder <code>@Recycle</code>.</div>
+                    </div>
+                </div>
+
+                <div class="csnf-actions">
+                    <button is="emby-button" type="submit" class="raised button-submit block"><span>Speichern</span></button>
+                    <button is="emby-button" type="button" class="raised" id="CsnfPreview"><span>Vorschau (ändert nichts)</span></button>
+                    <button is="emby-button" type="button" class="raised" id="CsnfSync"><span>Jetzt zusammenführen</span></button>
+                </div>
+                <p class="fieldDescription">Vorschau und Zusammenführen verwenden die <b>gespeicherte</b> Konfiguration.</p>
+
+                <div id="CsnfResults"></div>
+            </form>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        (function () {
+            var pluginId = '832ae6ec-ad44-4925-aee2-6e78b2df205c';
+            var page = document.querySelector('#CsnfConfigPage');
+            var libraries = [];
+
+            function esc(value) {
+                return String(value == null ? '' : value)
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            }
+
+            function pick(obj, name) {
+                if (!obj) { return undefined; }
+                if (obj[name] !== undefined) { return obj[name]; }
+                var camel = name.charAt(0).toLowerCase() + name.slice(1);
+                return obj[camel];
+            }
+
+            function loading(show) {
+                if (window.Dashboard) {
+                    if (show && Dashboard.showLoadingMsg) { Dashboard.showLoadingMsg(); }
+                    if (!show && Dashboard.hideLoadingMsg) { Dashboard.hideLoadingMsg(); }
+                }
+            }
+
+            function alertMsg(text) {
+                if (window.Dashboard && Dashboard.alert) { Dashboard.alert(text); } else { window.alert(text); }
+            }
+
+            function addGroup(group) {
+                group = group || {};
+                var container = page.querySelector('#CsnfGroups');
+                var index = container.children.length + 1;
+                var div = document.createElement('div');
+                div.className = 'csnf-group';
+                div.innerHTML =
+                    '<div class="csnf-group-head">' +
+                    '  <label><input is="emby-checkbox" type="checkbox" class="csnf-enabled"' + (group.Enabled === false ? '' : ' checked') + '><span>Aktiv</span></label>' +
+                    '  <button is="emby-button" type="button" class="raised csnf-remove"><span>Gruppe entfernen</span></button>' +
+                    '</div>' +
+                    '<div class="inputContainer"><input is="emby-input" type="text" class="csnf-name" label="Name" value="' + esc(group.Name || ('Gruppe ' + index)) + '"></div>' +
+                    '<div class="inputContainer"><textarea is="emby-textarea" class="csnf-sources" rows="4" label="Quellordner (einer pro Zeile, Reihenfolge = Priorität bei Konflikten)">' + esc((group.SourcePaths || []).join('\n')) + '</textarea></div>' +
+                    '<div class="inputContainer"><input is="emby-input" type="text" class="csnf-target" label="Zielordner (hier entsteht der zusammengeführte Baum)" value="' + esc(group.TargetPath || '') + '">' +
+                    '<div class="fieldDescription">Muss für Jellyfin beschreibbar sein und darf nicht innerhalb einer Quelle liegen, z.&nbsp;B. <code>/share/Multimedia/merged</code>.</div></div>';
+                div.querySelector('.csnf-remove').addEventListener('click', function () { div.remove(); });
+                container.appendChild(div);
+            }
+
+            function readGroups() {
+                return Array.prototype.map.call(page.querySelectorAll('#CsnfGroups .csnf-group'), function (div) {
+                    return {
+                        Name: div.querySelector('.csnf-name').value.trim(),
+                        Enabled: div.querySelector('.csnf-enabled').checked,
+                        SourcePaths: div.querySelector('.csnf-sources').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean),
+                        TargetPath: div.querySelector('.csnf-target').value.trim()
+                    };
+                });
+            }
+
+            function loadLibraries() {
+                ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('CombineSameNameFolders/Libraries'), dataType: 'json' })
+                    .then(function (list) {
+                        libraries = list || [];
+                        var select = page.querySelector('#CsnfLibrarySelect');
+                        select.innerHTML = libraries.map(function (lib, i) {
+                            var locations = pick(lib, 'Locations') || [];
+                            return '<option value="' + i + '">' + esc(pick(lib, 'Name')) + ' (' + locations.length + ' Ordner)</option>';
+                        }).join('');
+                    })
+                    .catch(function () { /* optional feature */ });
+            }
+
+            function load() {
+                loading(true);
+                ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                    page.querySelector('#CsnfGroups').innerHTML = '';
+                    (config.MergeGroups || []).forEach(addGroup);
+                    page.querySelector('#CsnfLinkUniqueDirectories').checked = config.LinkUniqueDirectories;
+                    page.querySelector('#CsnfCaseInsensitiveNames').checked = config.CaseInsensitiveNames;
+                    page.querySelector('#CsnfAbortIfSourceMissing').checked = config.AbortIfSourceMissing;
+                    page.querySelector('#CsnfWatchSourceFolders').checked = config.WatchSourceFolders;
+                    page.querySelector('#CsnfWatchDebounceSeconds').value = config.WatchDebounceSeconds;
+                    page.querySelector('#CsnfTriggerLibraryScan').checked = config.TriggerLibraryScan;
+                    page.querySelector('#CsnfIgnorePatterns').value = (config.IgnorePatterns || []).join('\n');
+                    loading(false);
+                });
+                loadLibraries();
+                showStatus();
+            }
+
+            function save() {
+                loading(true);
+                return ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                    config.MergeGroups = readGroups();
+                    config.LinkUniqueDirectories = page.querySelector('#CsnfLinkUniqueDirectories').checked;
+                    config.CaseInsensitiveNames = page.querySelector('#CsnfCaseInsensitiveNames').checked;
+                    config.AbortIfSourceMissing = page.querySelector('#CsnfAbortIfSourceMissing').checked;
+                    config.WatchSourceFolders = page.querySelector('#CsnfWatchSourceFolders').checked;
+                    config.WatchDebounceSeconds = parseInt(page.querySelector('#CsnfWatchDebounceSeconds').value, 10) || 60;
+                    config.TriggerLibraryScan = page.querySelector('#CsnfTriggerLibraryScan').checked;
+                    config.IgnorePatterns = page.querySelector('#CsnfIgnorePatterns').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+                    return ApiClient.updatePluginConfiguration(pluginId, config);
+                }).then(function (result) {
+                    loading(false);
+                    if (window.Dashboard && Dashboard.processPluginConfigurationUpdateResult) {
+                        Dashboard.processPluginConfigurationUpdateResult(result);
+                    }
+                });
+            }
+
+            function renderResults(results, title) {
+                var html = '<h3 class="sectionTitle">' + esc(title) + '</h3>';
+                if (!results || !results.length) {
+                    html += '<p>Keine aktive Gruppe konfiguriert.</p>';
+                }
+                (results || []).forEach(function (r) {
+                    var error = pick(r, 'Error');
+                    var conflicts = pick(r, 'Conflicts') || [];
+                    var warnings = pick(r, 'Warnings') || [];
+                    var changes = pick(r, 'Changes') || [];
+                    html += '<div class="csnf-result' + (error ? ' csnf-error' : '') + '">';
+                    html += '<b>' + esc(pick(r, 'GroupName')) + '</b> → <code>' + esc(pick(r, 'TargetPath')) + '</code><br>';
+                    if (error) {
+                        html += '<span>Fehler: ' + esc(error) + '</span>';
+                    } else {
+                        html += 'Symlinks: +' + pick(r, 'LinksCreated') + ' / ~' + pick(r, 'LinksUpdated') + ' / −' + pick(r, 'LinksRemoved') +
+                            ' · Ordner: +' + pick(r, 'DirectoriesCreated') + ' / −' + pick(r, 'DirectoriesRemoved') +
+                            ' · Konflikte: ' + pick(r, 'ConflictCount') +
+                            ' · ' + Number(pick(r, 'DurationSeconds') || 0).toFixed(1) + ' s';
+                        if (!pick(r, 'HasChanges')) { html += '<br>Keine Änderungen nötig.'; }
+                    }
+                    if (warnings.length) { html += '<details><summary>Warnungen (' + warnings.length + ')</summary><pre>' + esc(warnings.join('\n')) + '</pre></details>'; }
+                    if (conflicts.length) { html += '<details><summary>Konflikte (' + pick(r, 'ConflictCount') + ')</summary><pre>' + esc(conflicts.join('\n')) + '</pre></details>'; }
+                    if (changes.length) { html += '<details' + (pick(r, 'DryRun') ? ' open' : '') + '><summary>Änderungen (max. 200 angezeigt)</summary><pre>' + esc(changes.join('\n')) + '</pre></details>'; }
+                    html += '</div>';
+                });
+                page.querySelector('#CsnfResults').innerHTML = html;
+            }
+
+            function showStatus() {
+                ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('CombineSameNameFolders/Status'), dataType: 'json' })
+                    .then(function (status) {
+                        var last = pick(status, 'LastRunUtc');
+                        if (last) {
+                            renderResults(pick(status, 'Results'), 'Letzter Lauf: ' + new Date(last).toLocaleString());
+                        }
+                    })
+                    .catch(function () { /* nothing yet */ });
+            }
+
+            function run(endpoint, title) {
+                return save().then(function () {
+                    loading(true);
+                    return ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('CombineSameNameFolders/' + endpoint), dataType: 'json' });
+                }).then(function (results) {
+                    loading(false);
+                    renderResults(results, title);
+                }).catch(function (err) {
+                    loading(false);
+                    alertMsg('Fehler: ' + (err && err.statusText ? err.statusText : err));
+                });
+            }
+
+            page.addEventListener('pageshow', load);
+
+            page.querySelector('#CsnfAddGroup').addEventListener('click', function () { addGroup(); });
+
+            page.querySelector('#CsnfImportLibrary').addEventListener('click', function () {
+                var lib = libraries[parseInt(page.querySelector('#CsnfLibrarySelect').value, 10)];
+                if (!lib) { return; }
+                var name = pick(lib, 'Name');
+                var locations = pick(lib, 'Locations') || [];
+                var parent = locations.length ? locations[0].replace(/\/+$/, '').split('/').slice(0, -1).join('/') : '';
+                addGroup({
+                    Name: name,
+                    SourcePaths: locations,
+                    TargetPath: (parent || '/merged') + '/merged-' + String(name).replace(/[^A-Za-z0-9._-]+/g, '_')
+                });
+            });
+
+            page.querySelector('#CsnfPreview').addEventListener('click', function () { run('Preview', 'Vorschau'); });
+
+            page.querySelector('#CsnfSync').addEventListener('click', function () { run('Sync', 'Ergebnis'); });
+
+            page.querySelector('#CsnfConfigForm').addEventListener('submit', function (e) {
+                e.preventDefault();
+                save();
+                return false;
+            });
+        })();
+    </script>
+</div>
+</body>
+</html>

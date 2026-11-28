@@ -1,0 +1,11 @@
+[
+  {
+    "guid": "832ae6ec-ad44-4925-aee2-6e78b2df205c",
+    "name": "Combine Same-Name Folders",
+    "description": "Merges folders with the same name from several source paths into one combined folder tree.",
+    "overview": "Merge same-name folders from multiple disks/paths into one library tree (via symlinks).",
+    "owner": "Lolzen",
+    "category": "General",
+    "versions": []
+  }
+]

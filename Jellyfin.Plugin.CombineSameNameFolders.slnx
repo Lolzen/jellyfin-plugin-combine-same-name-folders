@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Jellyfin.Plugin.CombineSameNameFolders/Jellyfin.Plugin.CombineSameNameFolders.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Jellyfin.Plugin.CombineSameNameFolders.Tests/Jellyfin.Plugin.CombineSameNameFolders.Tests.csproj" />
+  </Folder>
+</Solution>
