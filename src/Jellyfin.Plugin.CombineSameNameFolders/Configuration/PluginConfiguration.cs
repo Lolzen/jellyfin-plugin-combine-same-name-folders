@@ -21,6 +21,7 @@ public class PluginConfiguration : BasePluginConfiguration
         "#recycle",
         "#snapshot",
         "lost+found",
+        "*.fifo",
         ".Trash-*",
         ".DS_Store",
         "Thumbs.db",
